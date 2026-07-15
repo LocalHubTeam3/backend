@@ -2,20 +2,95 @@
 
 서울 관광 장소, 익명 게시판, 사용자 여행 코스, 서울 실시간 인구, DB 기반 챗봇을 제공하는 FastAPI API입니다.
 
-## 실행
+## 처음 한 번 설치
+
+### Git Bash
+
+```bash
+cd /c/Users/SSAFY/Desktop/team_proj/backend
+
+python -m venv .venv
+source .venv/Scripts/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+
+# .env가 없을 때만 실행
+cp -n .env.example .env
+
+# 원본 JSON을 SQLite에 적재
+python -m scripts.seed_locations
+```
+
+기존 `.venv`가 이전 경로를 참조해 실행되지 않으면 다음처럼 백업 후 다시 생성합니다.
+
+```bash
+deactivate 2>/dev/null || true
+mv .venv .venv_old
+python -m venv .venv
+source .venv/Scripts/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
+
+정상 동작을 확인한 뒤 `.venv_old`는 삭제해도 됩니다.
+
+### Windows PowerShell
 
 ```powershell
 cd C:\Users\SSAFY\Desktop\team_proj\backend
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-Copy-Item .env.example .env
+
+# .env가 없을 때만 복사
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+
 .\.venv\Scripts\python.exe -m scripts.seed_locations
+```
+
+## Backend 서버 실행
+
+### Git Bash
+
+```bash
+cd /c/Users/SSAFY/Desktop/team_proj/backend
+source .venv/Scripts/activate
+python -m uvicorn app.main:app --reload
+```
+
+가상환경 활성화가 잘못된 경우에도 다음 명령으로 직접 실행할 수 있습니다.
+
+```bash
+./.venv/Scripts/python.exe -m uvicorn app.main:app --reload
+```
+
+### Windows PowerShell
+
+```powershell
+cd C:\Users\SSAFY\Desktop\team_proj\backend
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
 ```
 
 - API 문서: `http://127.0.0.1:8000/docs`
 - 상태 확인: `http://127.0.0.1:8000/api/health`
 - 독립 frontend: `http://localhost:5173/`
-- 테스트: `.\.venv\Scripts\python.exe -m pytest -v`
+- 서버 종료: 터미널에서 `Ctrl+C`
+
+## 테스트
+
+Git Bash:
+
+```bash
+cd /c/Users/SSAFY/Desktop/team_proj/backend
+./.venv/Scripts/python.exe -m pytest -v
+```
+
+PowerShell:
+
+```powershell
+cd C:\Users\SSAFY\Desktop\team_proj\backend
+.\.venv\Scripts\python.exe -m pytest -v
+```
 
 외부 API를 사용할 때만 `.env`에 `SEOUL_API_KEY`와 `OPENAI_API_KEY`를 설정합니다. 배포 시 시작 명령은 `uvicorn app.main:app --host 0.0.0.0 --port $PORT`입니다. Render의 비영구 파일 시스템에서는 SQLite로 생성한 게시글과 코스가 재배포 시 사라질 수 있습니다.
 
