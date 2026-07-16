@@ -1,126 +1,60 @@
-# LocalHub Backend
+# LocalHub Seoul Backend
 
-서울 관광 장소, 익명 게시판, 사용자 여행 코스, 서울 실시간 인구, DB 기반 챗봇을 제공하는 FastAPI API입니다.
+서울 공공 관광데이터, 장소 리뷰, 코스, 커뮤니티, 날씨 및 AI 연동을 제공하는 FastAPI 백엔드입니다. 프런트엔드는 별도 `frontend` 저장소로 운영합니다.
 
-## 처음 한 번 설치
+## 로컬 실행
 
-### Git Bash
-
-```bash
-cd /c/Users/SSAFY/Desktop/team_proj/backend
-
-python -m venv .venv
-source .venv/Scripts/activate
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-
-# .env가 없을 때만 실행
-cp -n .env.example .env
-
-# 원본 JSON을 SQLite에 적재
-python -m scripts.seed_locations
-```
-
-기존 `.venv`가 이전 경로를 참조해 실행되지 않으면 다음처럼 백업 후 다시 생성합니다.
-
-```bash
-deactivate 2>/dev/null || true
-mv .venv .venv_old
-python -m venv .venv
-source .venv/Scripts/activate
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-```
-
-정상 동작을 확인한 뒤 `.venv_old`는 삭제해도 됩니다.
-
-### Windows PowerShell
+Python 3.11 이상을 권장합니다.
 
 ```powershell
-cd C:\Users\SSAFY\Desktop\team_proj\backend
-py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --upgrade pip
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-
-# .env가 없을 때만 복사
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-
-.\.venv\Scripts\python.exe -m scripts.seed_locations
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+Copy-Item .env.example .env
+uvicorn app.main:app --reload
 ```
 
-## Backend 서버 실행
+- API: `http://localhost:8000`
+- API 문서: `http://localhost:8000/docs`
+- 상태 확인: `http://localhost:8000/api/health`
 
-### Git Bash
+## 데이터와 DB
 
-```bash
-cd /c/Users/SSAFY/Desktop/team_proj/backend
-source .venv/Scripts/activate
-python -m uvicorn app.main:app --reload
-```
+- `data/`: 한국관광공사 서울 관광 JSON 7종
+- `localhub.db`: 장소, 합성 샘플 리뷰, 코스 및 커뮤니티 데이터가 담긴 SQLite DB
+- `app/data_service.py`: `data/`의 JSON을 UTF-8로 읽어 장소 검색에 사용
 
-가상환경 활성화가 잘못된 경우에도 다음 명령으로 직접 실행할 수 있습니다.
-
-```bash
-./.venv/Scripts/python.exe -m uvicorn app.main:app --reload
-```
-
-### Windows PowerShell
+장소 리뷰 샘플을 다시 만들려면 서버를 중지한 뒤 실행합니다.
 
 ```powershell
-cd C:\Users\SSAFY\Desktop\team_proj\backend
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+.\.venv\Scripts\python.exe scripts\seed_location_reviews.py
 ```
 
-- API 문서: `http://127.0.0.1:8000/docs`
-- 상태 확인: `http://127.0.0.1:8000/api/health`
-- 독립 frontend: `http://localhost:5173/`
-- 서버 종료: 터미널에서 `Ctrl+C`
+스크립트는 실행 전 `localhub.before-location-review-seed.*.db` 백업을 만들고, 이 시드가 생성한 합성 리뷰만 교체합니다. 백업 DB는 Git에서 제외됩니다.
+
+## 환경변수
+
+설정 가능한 변수는 `.env.example`을 참고합니다. 실제 키가 들어 있는 `.env`는 Git에서 제외됩니다.
+
+- `OPENAI_API_KEY`, `OPENAI_MODEL`
+- `KMA_SERVICE_KEY`, `KMA_SHORT_SERVICE_KEY`, `KMA_MID_SERVICE_KEY`
+- `SEOUL_API_KEY`
+- `FRONTEND_ORIGINS`
+- `DATABASE_URL`
+- `DATA_DIR`: 기본값 `data`
 
 ## 테스트
 
-Git Bash:
-
-```bash
-cd /c/Users/SSAFY/Desktop/team_proj/backend
-./.venv/Scripts/python.exe -m pytest -v
-```
-
-PowerShell:
-
 ```powershell
-cd C:\Users\SSAFY\Desktop\team_proj\backend
-.\.venv\Scripts\python.exe -m pytest -v
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-외부 API를 사용할 때만 `.env`에 `SEOUL_API_KEY`와 `OPENAI_API_KEY`를 설정합니다. 배포 시 시작 명령은 `uvicorn app.main:app --host 0.0.0.0 --port $PORT`입니다. Render의 비영구 파일 시스템에서는 SQLite로 생성한 게시글과 코스가 재배포 시 사라질 수 있습니다.
+## Render 배포
 
-키가 없는 상태에서도 장소 목록과 지도는 정상 동작합니다. 지도 혼잡도 영역은 `서울시 API 키를 적어야 해요.`, 챗봇 영역은 `OpenAI API 키를 적어야 해요.` 안내로 대체됩니다. `.env`에 키를 입력하고 서버를 다시 실행하면 실제 API 호출로 자동 전환됩니다.
+저장소 루트의 `render.yaml`을 Blueprint로 사용합니다. `FRONTEND_ORIGINS` 등 `sync: false` 환경변수는 Render 대시보드에서 입력해야 합니다. SQLite를 실제 운영 데이터 저장소로 사용할 경우 persistent disk 또는 관리형 DB 전환을 권장합니다.
 
-## 데이터
+## 문서
 
-이 서비스는 한국관광공사 Tour API(TourAPI 4.0)의 데이터를 활용하였습니다.  
-출처: 한국관광공사 (https://www.data.go.kr/data/15101578/openapi.do)  
-라이선스: 공공누리 제3유형
-
-제공된 원본은 `data/raw/서울`의 7개 JSON, 총 6,518건입니다. `SOURCE.md`에는 음식점 1,632건을 포함한 8,150건으로 기록되어 있으나 음식점 JSON은 제공되지 않았으므로 생성하지 않았습니다. 원본 JSON은 수정하지 않습니다.
-
-서울 실시간 인구 연동은 서울열린데이터광장의 `citydata` API를 사용하며, 일부 대표 장소만 명시적으로 핫스팟에 매핑됩니다.
-
-## 주요 API
-
-- `GET /api/locations`, `GET /api/locations/{id}`, `GET /api/locations/{id}/crowd`
-- `GET|POST /api/posts`, `GET|PUT|DELETE /api/posts/{id}`
-- `GET|POST /api/courses`, `GET|PUT|DELETE /api/courses/{id}`
-- `POST /api/chat`
-
-게시글과 코스의 편집 비밀번호는 교육용 명세에 따라 평문 저장하지만 API 응답, 로그, 챗봇 문맥에는 포함하지 않습니다.
-
-## 독립 frontend 연결
-
-frontend 코드는 형제 폴더 `../frontend`에 있습니다. `../frontend/config.js`의 `window.LOCALHUB_API_BASE_URL`이 이 backend 주소를 가리키며, 기본값은 `http://localhost:8000`입니다. 원본 JSON 파일을 브라우저에서 직접 읽지 않고 API를 통해 접근하므로 데이터 저장 방식이 바뀌어도 frontend 코드는 유지됩니다.
-
-frontend는 `http://localhost:5173`에서 별도로 실행하며 backend의 `FRONTEND_ORIGINS`에 해당 origin이 허용되어 있습니다.
-
-## 정책 확인 필요
-
-개발 의뢰서는 AI 도구로 VSCode Copilot만 허용하고 Codex 사용을 금지합니다. 현재 작업 방식과 충돌하므로 제출 전 담당자에게 별도 확인해야 합니다.
+- `docs/API_정리.md`: API 및 외부 데이터 연동 정리
+- `docs/기능_명세서.md`: 전체 서비스 기능과 데이터 명세
+- `docs/WBS.md`: 작업 분해 및 진행 상태

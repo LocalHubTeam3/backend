@@ -1,8 +1,21 @@
-.venv/
-__pycache__/
-.pytest_cache/
-.coverage
+# Local credentials
 .env
-*.pyc
+.env.*
+!.env.example
+
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Runtime files. localhub.db itself is intentionally versioned with sample data.
+localhub.db-journal
+localhub.db-shm
+localhub.db-wal
+localhub.before-*.db
 *.log
-data/*.db
+.DS_Store
+.vscode/
+.idea/

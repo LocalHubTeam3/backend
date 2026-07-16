@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: localhub-seoul-api
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.4
+      - key: DATA_DIR
+        value: data
+      - key: DATABASE_URL
+        value: sqlite:///./localhub.db
+      - key: FRONTEND_ORIGINS
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: KMA_SERVICE_KEY
+        sync: false
+      - key: SEOUL_API_KEY
+        sync: false

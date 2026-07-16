@@ -1,36 +1,40 @@
-from functools import lru_cache
 from pathlib import Path
-from typing import Annotated
 
-from pydantic import field_validator
-from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-BASE_DIR = Path(__file__).resolve().parents[1]
+BACKEND_DIR = Path(__file__).resolve().parents[1]
 
 
 class Settings(BaseSettings):
-    app_env: str = "development"
-    database_url: str = f"sqlite:///{(BASE_DIR / 'data' / 'localhub.db').as_posix()}"
-    frontend_origins: Annotated[list[str], NoDecode] = [
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ]
+    database_url: str = "sqlite:///./localhub.db"
+    frontend_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    frontend_origin_regex: str = r"^http://[^/]+:517[3-9]$"
+    data_dir: str = "data"
     openai_api_key: str = ""
-    openai_model: str = "gpt-4o-mini"
+    openai_model: str = "gpt-4.1-mini"
+    kma_service_key: str = ""
+    kma_short_service_key: str = ""
+    kma_mid_service_key: str = ""
+    external_api_timeout: float = 15.0
     seoul_api_key: str = ""
-    external_api_timeout: float = 10.0
 
-    model_config = SettingsConfigDict(env_file=BASE_DIR / ".env", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=BACKEND_DIR / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
 
-    @field_validator("frontend_origins", mode="before")
-    @classmethod
-    def parse_origins(cls, value: object) -> object:
-        if isinstance(value, str) and not value.lstrip().startswith("["):
-            return [item.strip() for item in value.split(",") if item.strip()]
-        return value
+    @property
+    def data_path(self) -> Path:
+        path = Path(self.data_dir)
+        if not path.is_absolute():
+            path = BACKEND_DIR / path
+        return path.resolve()
+
+    @property
+    def origins(self) -> list[str]:
+        return [origin.strip() for origin in self.frontend_origins.split(",") if origin.strip()]
 
 
-@lru_cache
-def get_settings() -> Settings:
-    return Settings()
+settings = Settings()
