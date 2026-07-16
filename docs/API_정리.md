@@ -34,7 +34,7 @@
 | POST | `/api/courses` | Body: `title`, `description`, `password`, `start_date`, `duration=1`, `places` | 2~20개 장소로 당일 코스를 저장하고 AI 또는 로컬 규칙으로 코스 평가를 생성한다. | 코스 플래너 |
 | PUT | `/api/courses/{course_id}` | 생성 API와 동일한 Body | 비밀번호 확인 후 코스와 평가를 갱신한다. | 코스 플래너 |
 | DELETE | `/api/courses/{course_id}` | Body: `password` | 비밀번호 확인 후 코스를 삭제한다. 성공 시 `204`이다. | 여행하기 |
-| GET | `/api/weather` | Query: `start` | 시작일부터 3일간 서울 날씨를 반환한다. 기상청 연동 실패 또는 키 미설정 시 예시 데이터를 반환한다. | 코스 플래너 |
+| GET | `/api/weather` | Query: `start_date`, `end_date` | 시작일부터 시작일 포함 최대 5일간 서울 날씨를 반환한다. 기상청 연동 실패 또는 키 미설정 시 예시 데이터를 반환한다. | 코스 플래너 |
 | GET | `/api/crowd` | Query: `area` | 서울시 실시간 인구 데이터에서 지역 혼잡도를 조회한다. | 현재 코드에서는 미사용 |
 | POST | `/api/chat` | Body: `message` | 로컬 장소·게시글을 검색하고, 설정 시 OpenAI가 검색 결과에 근거한 답변을 생성한다. | 챗봇 |
 

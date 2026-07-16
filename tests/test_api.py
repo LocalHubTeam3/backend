@@ -159,6 +159,30 @@ class ApiSmokeTest(unittest.TestCase):
         self.assertEqual(self.client.request("DELETE", f"/api/courses/{course_id}", json={"password": "wrong"}).status_code, 403)
         self.assertEqual(self.client.request("DELETE", f"/api/courses/{course_id}", json={"password": "course12"}).status_code, 204)
 
+    @patch("app.main.openai_text", return_value=None)
+    def test_course_keeps_places_separated_by_date(self, _):
+        first = date.today() + timedelta(days=6)
+        second = first + timedelta(days=1)
+        payload = {
+            "title": "이틀 서울 코스", "description": "날짜별 코스 테스트", "password": "course12",
+            "start_date": str(first), "duration": 2,
+            "places": [],
+            "daily_places": {
+                str(first): [{"contentid": "day-1", "title": "첫날 장소", "category": "관광지"}],
+                str(second): [{"contentid": "day-2", "title": "둘째 날 장소", "category": "문화시설"}],
+            },
+        }
+        created = self.client.post("/api/courses", json=payload)
+        self.assertEqual(created.status_code, 201)
+        course_id = created.json()["id"]
+        self.addCleanup(lambda: self.client.request("DELETE", f"/api/courses/{course_id}", json={"password": "course12"}))
+        self.assertEqual(created.json()["daily_places"][str(first)][0]["title"], "첫날 장소")
+        self.assertEqual(created.json()["daily_places"][str(second)][0]["title"], "둘째 날 장소")
+        self.assertEqual(len(created.json()["places"]), 2)
+
+        payload["duration"] = 6
+        self.assertEqual(self.client.post("/api/courses", json=payload).status_code, 422)
+
     @patch("app.main.openai_text", return_value="자연 속에서 여유롭게 걷고 싶은 분에게 어울리는 코스예요. 서울의 산과 공원을 함께 즐기고 싶은 여행자에게 추천해요.")
     def test_ai_course_description(self, mocked_openai):
         payload = {

@@ -1,7 +1,7 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 CommunityCategory = Literal["관광지", "레포츠", "문화시설", "쇼핑", "숙박", "축제"]
@@ -90,12 +90,29 @@ class CourseCreate(BaseModel):
     description: str = Field(default="", max_length=2000)
     password: str = Field(min_length=2, max_length=100)
     start_date: date
-    duration: int = Field(default=1, ge=1, le=10)
-    places: list[CoursePlace] = Field(min_length=2, max_length=20)
+    duration: int = Field(default=1, ge=1, le=5)
+    places: list[CoursePlace] = Field(default_factory=list, max_length=100)
+    daily_places: dict[date, list[CoursePlace]] | None = None
+
+    @model_validator(mode="after")
+    def validate_daily_course(self):
+        if self.daily_places is None:
+            if len(self.places) < 2:
+                raise ValueError("코스에는 장소를 2곳 이상 담아야 합니다.")
+            return self
+
+        last_date = self.start_date + timedelta(days=self.duration - 1)
+        if any(day < self.start_date or day > last_date for day in self.daily_places):
+            raise ValueError("날짜별 코스는 선택한 여행 기간 안에 있어야 합니다.")
+        if any(len(places) > 20 for places in self.daily_places.values()):
+            raise ValueError("하루 코스에는 장소를 최대 20곳까지 담을 수 있습니다.")
+        if sum(len(places) for places in self.daily_places.values()) < 2:
+            raise ValueError("코스에는 전체 장소를 2곳 이상 담아야 합니다.")
+        return self
 
 
 class CourseDescriptionRequest(BaseModel):
-    places: list[CoursePlace] = Field(min_length=2, max_length=20)
+    places: list[CoursePlace] = Field(min_length=2, max_length=100)
 
 
 class ChatRequest(BaseModel):

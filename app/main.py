@@ -50,14 +50,42 @@ app.add_middleware(
 )
 
 
+def parse_course_places(course: Course) -> tuple[list[dict], dict[str, list[dict]]]:
+    """Read both legacy flat courses and the date-keyed course format."""
+    raw = json.loads(course.places_json)
+    daily_places = {
+        (course.start_date + timedelta(days=offset)).isoformat(): []
+        for offset in range(max(1, course.duration))
+    }
+    if isinstance(raw, list):
+        daily_places[course.start_date.isoformat()] = raw
+        return raw, daily_places
+    if isinstance(raw, dict):
+        stored_days = {str(day): places for day, places in raw.items() if isinstance(places, list)}
+        daily_places.update(stored_days)
+        return [place for places in stored_days.values() for place in places], daily_places
+    return [], {}
+
+
+def payload_daily_places(payload: CourseCreate) -> dict[str, list[dict]]:
+    if payload.daily_places is None:
+        return {payload.start_date.isoformat(): [place.model_dump() for place in payload.places]}
+    return {
+        day.isoformat(): [place.model_dump() for place in places]
+        for day, places in sorted(payload.daily_places.items())
+    }
+
+
 def serialize_course(course: Course) -> dict:
+    places, daily_places = parse_course_places(course)
     return {
         "id": course.id,
         "title": course.title,
         "description": course.description,
         "start_date": course.start_date,
         "duration": course.duration,
-        "places": json.loads(course.places_json),
+        "places": places,
+        "daily_places": daily_places,
         "ai_review": course.ai_review,
         "views": course.views,
         "created_at": course.created_at,
@@ -98,9 +126,11 @@ def course_place_popularity(db: Session) -> dict[str, int]:
     popularity: dict[str, int] = {}
     for places_json, views in db.execute(select(Course.places_json, Course.views)).all():
         try:
+            raw = json.loads(places_json)
+            places = raw if isinstance(raw, list) else [place for day in raw.values() for place in day]
             place_ids = {
                 str(place.get("contentid", ""))
-                for place in json.loads(places_json)
+                for place in places
                 if place.get("contentid")
             }
         except (TypeError, ValueError, json.JSONDecodeError):
@@ -326,7 +356,8 @@ def verify_course_password(course_id: int, payload: PasswordCheck, db: Session =
 
 @app.post("/api/courses", status_code=status.HTTP_201_CREATED)
 def create_course(payload: CourseCreate, db: Session = Depends(get_db)):
-    place_names = [place.title for place in payload.places]
+    daily_places = payload_daily_places(payload)
+    place_names = [place["title"] for places in daily_places.values() for place in places]
     review = f"{len(place_names)}개 장소를 잇는 알찬 서울 코스예요. "
     if len(place_names) >= 4:
         review += "일정이 다소 빽빽할 수 있으니 장소별 체류 시간과 이동 여유를 확인해 보세요."
@@ -342,7 +373,7 @@ def create_course(payload: CourseCreate, db: Session = Depends(get_db)):
         password=payload.password,
         start_date=payload.start_date,
         duration=payload.duration,
-        places_json=json.dumps([place.model_dump() for place in payload.places], ensure_ascii=False),
+        places_json=json.dumps(daily_places, ensure_ascii=False),
         ai_review=ai_review,
     )
     db.add(course)
@@ -358,7 +389,8 @@ def update_course(course_id: int, payload: CourseCreate, db: Session = Depends(g
         raise HTTPException(404, "코스를 찾을 수 없습니다.")
     if course.password != payload.password:
         raise HTTPException(403, "비밀번호가 일치하지 않습니다.")
-    place_names = [place.title for place in payload.places]
+    daily_places = payload_daily_places(payload)
+    place_names = [place["title"] for places in daily_places.values() for place in places]
     review = f"{len(place_names)}개 장소를 잇는 알찬 서울 코스예요. "
     if len(place_names) >= 4:
         review += "일정이 다소 빽빽할 수 있으니 장소별 체류 시간과 이동 여유를 확인해 보세요."
@@ -368,7 +400,7 @@ def update_course(course_id: int, payload: CourseCreate, db: Session = Depends(g
     course.description = payload.description
     course.start_date = payload.start_date
     course.duration = payload.duration
-    course.places_json = json.dumps([place.model_dump() for place in payload.places], ensure_ascii=False)
+    course.places_json = json.dumps(daily_places, ensure_ascii=False)
     course.ai_review = openai_text(
         "서울 여행 코스를 평가하는 도우미다. 입력에 포함된 장소만 근거로 동선과 일정 밀도를 한국어 2문장으로 간단히 평가한다. 실제 도로 이동시간은 추측하지 않는다.",
         f"당일 코스 장소 순서: {' -> '.join(place_names)}",
@@ -399,8 +431,8 @@ async def weather(
     last = end_date or first + timedelta(days=2)
     if last < first:
         raise HTTPException(400, "여행 종료일은 시작일보다 빠를 수 없습니다.")
-    if last > first + timedelta(days=9):
-        raise HTTPException(400, "날씨는 최대 10일까지 조회할 수 있습니다.")
+    if last > first + timedelta(days=4):
+        raise HTTPException(400, "여행 일정과 날씨는 시작일 포함 최대 5일까지 조회할 수 있습니다.")
     return await seoul_forecast(first, last)
 
 
